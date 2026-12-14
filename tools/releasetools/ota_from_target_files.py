@@ -868,7 +868,7 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
           lxcrootfs_diff = common.BlockDifference("lxcrootfs", OPTIONS.system_mount_path, lxcrootfs_tgt, src=None)
           lxcrootfs_image_size = lxcrootfs_diff.GetImageSize()
           print (" lxcrootfs_image_size %s" %(lxcrootfs_image_size))
-          if OPTIONS.pre_version_check:
+          if OPTIONS.pre_version_check and OPTIONS.nad_update:
             input_tmp_squashfs = OPTIONS.input_tmp
             lxcrootfs_image_version = GetImageSquash("lxcrootfs", input_tmp_squashfs)
             print (" lxcrootfs_image_version %d" %(lxcrootfs_image_version))
@@ -881,7 +881,7 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
           modem_diff = common.BlockDifference("modem", OPTIONS.system_mount_path, modem_tgt, src=None)
           modem_image_size = modem_diff.GetImageSize()
           print (" modem_image_size %s" %(modem_image_size))
-          if OPTIONS.pre_version_check:
+          if OPTIONS.pre_version_check and OPTIONS.nad_update:
             input_tmp_squashfs = OPTIONS.input_tmp
             modem_image_version = GetImageSquash("firmware", input_tmp_squashfs)
             print (" modem_image_version %d" %(modem_image_version))
@@ -894,7 +894,7 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
           telaf_diff = common.BlockDifference("telaf", OPTIONS.system_mount_path, telaf_tgt, src=None)
           telaf_image_size = telaf_diff.GetImageSize()
           print (" telaf_image_size %s" %(telaf_image_size))
-          if OPTIONS.pre_version_check:
+          if OPTIONS.pre_version_check and OPTIONS.nad_update:
             input_tmp_squashfs = OPTIONS.input_tmp
             telaf_image_version = GetImageSquash("telaf", input_tmp_squashfs)
             print (" telaf_image_version %d" %(telaf_image_version))
@@ -986,15 +986,16 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
             common.ZipWriteStr(output_zip, "image_versions", system_data)
         if vmbootsys_squash_vol_update:
           vmbootsys_diff.WriteScript(script, output_zip)
-          vmbootsys_diff.WritePostInstallScript(updater_post_install_script, output_zip)
+          if OPTIONS.nad_update:
+            vmbootsys_diff.WritePostInstallScript(updater_post_install_script, output_zip)
           script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/vm-bootsys", "%d" ) || '
                          'abort("Failed to erase blocks in vm-bootsys volume!");') % vmbootsys_image_size);
         if lxcrootfs_squash_vol_update:
           lxcrootfs_diff.WriteScript(script, output_zip)
-          lxcrootfs_diff.WritePostInstallScript(updater_post_install_script, output_zip)
           script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/lxcrootfs", "%d" ) || '
                          'abort("Failed to erase blocks in lxcrootfs volume!");') % lxcrootfs_image_size);
-          if OPTIONS.pre_version_check and lxcrootfs_image_version:
+          if OPTIONS.pre_version_check and OPTIONS.nad_update and lxcrootfs_image_version:
+            lxcrootfs_diff.WritePostInstallScript(updater_post_install_script, output_zip)
             updater_pre_install_script.AppendExtra('');
             updater_pre_install_script.AppendExtra(('pre_check_version("/dev/block/bootdevice/by-name/lxcrootfs", "%d" ) || '
                            'abort("Failed to validate pre check version for lxcrootfs image !");') % lxcrootfs_image_version);
@@ -1015,14 +1016,14 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
             common.ZipWriteStr(output_zip, "image_versions", lxcrootfs_data)
         if modem_squash_vol_update:
           modem_diff.WriteScript(script, output_zip)
-          modem_diff.WritePostInstallScript(updater_post_install_script, output_zip)
           if OPTIONS.nad_update_emmc:
             script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/firmware", "%d" ) || '
                                 'abort("Failed to erase blocks in firmware volume!");') % modem_image_size);
           else:
             script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/modem", "%d" ) || '
                          'abort("Failed to erase blocks in firmware volume!");') % modem_image_size);
-          if OPTIONS.pre_version_check and modem_image_version:
+          if OPTIONS.pre_version_check and OPTIONS.nad_update and modem_image_version:
+            modem_diff.WritePostInstallScript(updater_post_install_script, output_zip)
             updater_pre_install_script.AppendExtra('');
             updater_pre_install_script.AppendExtra(('pre_check_version("/dev/block/bootdevice/by-name/modem", "%d" ) || '
                            'abort("Failed to validate pre check version for firmware image !");') % modem_image_version);
@@ -1035,10 +1036,10 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
             common.ZipWriteStr(output_zip, "image_versions", modem_data)
         if telaf_squash_vol_update:
           telaf_diff.WriteScript(script, output_zip)
-          telaf_diff.WritePostInstallScript(updater_post_install_script, output_zip)
           script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/telaf", "%d" ) || '
                          'abort("Failed to erase blocks in telaf volume!");') % telaf_image_size);
-          if OPTIONS.pre_version_check and telaf_image_version :
+          if OPTIONS.pre_version_check and OPTIONS.nad_update and telaf_image_version:
+            telaf_diff.WritePostInstallScript(updater_post_install_script, output_zip)
             updater_pre_install_script.AppendExtra('');
             updater_pre_install_script.AppendExtra(('pre_check_version("/dev/block/bootdevice/by-name/telaf", "%d" ) || '
                            'abort("Failed to validate pre check version for telaf image !");') % telaf_image_version);
@@ -1491,7 +1492,7 @@ def WriteBlockIncrementalOTAPackage(target_zip, source_zip, output_zip):
                                        disable_imgdiff=disable_imgdiff)
     lxcrootfs_image_size = lxcrootfs_diff.GetImageSize()
     print (" lxcrootfs_image_size %s" %(lxcrootfs_image_size))
-    if OPTIONS.pre_version_check:
+    if OPTIONS.pre_version_check and OPTIONS.nad_update:
       input_tmp_squashfs = OPTIONS.input_tmp
       lxcrootfs_image_version = GetImageSquash("lxcrootfs", input_tmp_squashfs)
       print (" lxcrootfs_image_version %d" %(lxcrootfs_image_version))
@@ -1503,7 +1504,7 @@ def WriteBlockIncrementalOTAPackage(target_zip, source_zip, output_zip):
                                        disable_imgdiff=disable_imgdiff)
     modem_image_size = modem_diff.GetImageSize()
     print (" modem_image_size %s" %(modem_image_size))
-    if OPTIONS.pre_version_check:
+    if OPTIONS.pre_version_check and OPTIONS.nad_update:
       input_tmp_squashfs = OPTIONS.input_tmp
       modem_image_version = GetImageSquash("firmware", input_tmp_squashfs)
       print (" modem_image_version %d" %(modem_image_version))
@@ -1515,7 +1516,7 @@ def WriteBlockIncrementalOTAPackage(target_zip, source_zip, output_zip):
                                        disable_imgdiff=disable_imgdiff)
     telaf_image_size = telaf_diff.GetImageSize()
     print (" telaf_image_size %s" %(telaf_image_size))
-    if OPTIONS.pre_version_check:
+    if OPTIONS.pre_version_check and OPTIONS.nad_update:
       input_tmp_squashfs = OPTIONS.input_tmp
       telaf_image_version = GetImageSquash("telaf", input_tmp_squashfs)
       print (" telaf_image_version %d" %(telaf_image_version))
@@ -1816,7 +1817,7 @@ else
     else:
       script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/modem", "%d" ) || '
                      'abort("Failed to erase blocks in firmware volume!");') % modem_image_size);
-    if OPTIONS.pre_version_check and modem_image_version:
+    if OPTIONS.pre_version_check and OPTIONS.nad_update and modem_image_version:
       updater_pre_install_script.AppendExtra('');
       updater_pre_install_script.AppendExtra(('pre_check_version("/dev/block/bootdevice/by-name/modem", "%d" ) || '
                            'abort("Failed to validate pre check version for firmware image !");') % modem_image_version);
@@ -1839,10 +1840,10 @@ else
   if telaf_squash_vol_update and telaf_diff:
     telaf_diff.WriteScript(script, output_zip,
                           progress=0.85 if vendor_diff else 0.88)
-    telaf_diff.WritePostInstallScript(updater_post_install_script, output_zip)
     script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/telaf", "%d" ) || '
                      'abort("Failed to erase blocks in telaf volume!");') % telaf_image_size);
-    if OPTIONS.pre_version_check and telaf_image_version :
+    if OPTIONS.pre_version_check and OPTIONS.nad_update and telaf_image_version:
+      telaf_diff.WritePostInstallScript(updater_post_install_script, output_zip)
       updater_pre_install_script.AppendExtra('');
       updater_pre_install_script.AppendExtra(('pre_check_version("/dev/block/bootdevice/by-name/telaf", "%d" ) || '
                            'abort("Failed to validate pre check version for telaf image !");') % telaf_image_version);
@@ -1865,17 +1866,18 @@ else
   if vmbootsys_squash_vol_update and vmbootsys_diff:
     vmbootsys_diff.WriteScript(script, output_zip,
                           progress=0.8 if vendor_diff else 0.9)
-    vmbootsys_diff.WritePostInstallScript(updater_post_install_script, output_zip)
+    if OPTIONS.nad_update:
+      vmbootsys_diff.WritePostInstallScript(updater_post_install_script, output_zip)
     script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/vm-bootsys", "%d" ) || '
                      'abort("Failed to erase blocks in vm-bootsys volume!");') % vmbootsys_image_size);
 
   if lxcrootfs_squash_vol_update and lxcrootfs_diff:
     lxcrootfs_diff.WriteScript(script, output_zip,
                           progress=0.8 if vendor_diff else 0.9)
-    lxcrootfs_diff.WritePostInstallScript(updater_post_install_script, output_zip)
     script.AppendExtra(('block_erase("/dev/block/bootdevice/by-name/lxcrootfs", "%d" ) || '
                      'abort("Failed to erase blocks in lxcrootfs volume!");') % lxcrootfs_image_size);
-    if lxcrootfs_image_version:
+    if OPTIONS.pre_version_check and OPTIONS.nad_update and lxcrootfs_image_version:
+      lxcrootfs_diff.WritePostInstallScript(updater_post_install_script, output_zip)
       updater_pre_install_script.AppendExtra('');
       updater_pre_install_script.AppendExtra(('pre_check_version("/dev/block/bootdevice/by-name/lxcrootfs", "%d" ) || '
                      'abort("Failed to validate pre check version for lxcrootfs image !");') % lxcrootfs_image_version);
@@ -2911,6 +2913,8 @@ def PackRecoveryImages(output_zip, info_dict):
 
 def main(argv):
 
+  global CACHE_PATH
+
   def option_handler(o, a):
     if o == "--board_config":
       pass   # deprecated
@@ -3059,7 +3063,6 @@ def main(argv):
   OPTIONS.nad_fde = OPTIONS.info_dict.get("le_target_supports_nad_fde", "0") == "1"
   if OPTIONS.nad_fde:
     print ("FDE is supported..");
-
   OPTIONS.var_cache = OPTIONS.info_dict.get("use_var_cache", "0") == "1"
   if OPTIONS.var_cache:
     print ("/var/cache is supported..");
